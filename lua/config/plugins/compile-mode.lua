@@ -21,7 +21,7 @@ return {
       -- focus_compilation_buffer = true,
     }
 
-    vim.keymap.set("n", "<leader>r", ":below Compile<CR>", { desc = "Start compile mode" })
-    vim.keymap.set("n", "<leader>R", ":below Recompile<CR>", { desc = "Start compile mode" })
+    vim.keymap.set("n", "<leader>R", ":below Compile<CR>", { desc = "Start compile mode" })
+    vim.keymap.set("n", "<leader>r", ":below Recompile<CR>", { desc = "Start compile mode" })
   end
 }
