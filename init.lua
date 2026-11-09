@@ -21,7 +21,9 @@ vim.opt.listchars = { tab = "» ", trail = "·" }
 vim.opt.scrolloff = 3;
 vim.opt.sidescrolloff = 10;
 
+require("config.lsp-watch-fix").setup()
 require("config.lazy")
+require("config.external-file-changes")
 
 -- Terminal keybinds
 vim.keymap.set("t", "<Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
