@@ -1,9 +1,61 @@
+-- multicursor.nvim saves each cursor's register in a history keyed by "window:buffer",
+-- so cursors recreated in another window/buffer can't find them and all paste the
+-- unnamed register. Fall back to the most recently saved cursor session instead.
+local function shareCursorRegistersAcrossWindows()
+  local cursorManager = require("multicursor-nvim.cursor-manager")
+  local state
+  for i = 1, math.huge do
+    local name, value = debug.getupvalue(cursorManager.update, i)
+    if not name then break end
+    if name == "state" then
+      state = value
+      break
+    end
+  end
+  if type(state) ~= "table" or type(state.stateHistory) ~= "table" or getmetatable(state) then
+    vim.notify("multicursor: couldn't patch register sharing", vim.log.levels.WARN)
+    return
+  end
+
+  local last
+  local function wrap(items)
+    return setmetatable({}, {
+      __index = function(_, id)
+        local item = items[id]
+        if item or not last then return item end
+        -- Only lend the registers. seqCur = -1 keeps restoreCursors from jumping here.
+        return { cursor = last.cursor, cursors = last.cursors, jumplist = {}, jumpIdx = 0, seqCur = -1 }
+      end,
+      __newindex = function(_, id, item)
+        items[id] = item
+        last = item
+      end,
+    })
+  end
+
+  -- The plugin replaces stateHistory with {} on yanks made without cursors,
+  -- so proxy the field to keep the fallback (and reset it, like the plugin does).
+  local history = wrap(state.stateHistory)
+  state.stateHistory = nil
+  setmetatable(state, {
+    __index = function(_, key)
+      if key == "stateHistory" then return history end
+    end,
+    __newindex = function(t, key, value)
+      if key ~= "stateHistory" then return rawset(t, key, value) end
+      last = nil
+      history = wrap(value)
+    end,
+  })
+end
+
 return {
   "jake-stewart/multicursor.nvim",
   branch = "1.0",
   config = function()
     local mc = require("multicursor-nvim")
     mc.setup()
+    shareCursorRegistersAcrossWindows()
 
     local set = vim.keymap.set
 
