@@ -16,7 +16,15 @@ return {
       end,
     })
 
-    vim.lsp.enable { "lua_ls", "clangd", "cssls", "css_variables", "emmet_ls", "eslint", "zls", "ols", "vtsls", "vue_ls" }
+    vim.api.nvim_create_autocmd("BufWritePre", {
+      group = vim.api.nvim_create_augroup("GleamFormatOnSave", { clear = true }),
+      pattern = "*.gleam",
+      callback = function(args)
+        vim.lsp.buf.format({ bufnr = args.buf, name = "gleam", timeout_ms = 3000 })
+      end,
+    })
+
+    vim.lsp.enable { "lua_ls", "clangd", "cssls", "css_variables", "emmet_ls", "eslint", "zls", "ols", "vtsls", "vue_ls", "gleam" }
 
     if vim.fn.has("win32") == 1 then
       vim.lsp.config("ts_ls", { cmd = { "typescript-language-server.cmd", "--stdio" }, })
