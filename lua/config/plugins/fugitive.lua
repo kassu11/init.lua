@@ -6,47 +6,110 @@ return {
     vim.keymap.set("n", "<leader>gl", ":0Gclog<CR>", { desc = "Open current file git history to quickfix list" })
     vim.keymap.set("n", "<leader>gL", ":Gclog<CR>", { desc = "Open git log history to quickfix list" })
     vim.keymap.set("n", "<leader>ge", ":Gedit<CR>", { desc = ":Gedit" })
-    vim.keymap.set("n", "<leader>go", function()
-      local url = vim.api.nvim_exec2("Git remote get-url origin", { output = true })
-      if url.output ~= nil and url.output:sub(1, 8) == "https://" then
-        vim.cmd("silent !start " .. url.output)
-      else
-        print("No remote origin found")
+    -- Remote helpers (GitHub + GitLab). Hosts whose web URL contains "gitlab" are
+    -- treated as GitLab; others can be marked via `browse.<host>.type` (see below).
+    local function git(args)
+      local ok, res = pcall(vim.fn.FugitiveExecute, args)
+      if not ok or res.exit_status ~= 0 then
+        return nil
       end
+      local out = vim.trim(table.concat(res.stdout, "\n"))
+      return out ~= "" and out or nil
+    end
+
+    -- Returns { base = "https://host/group/repo", kind = "github"|"gitlab" } or nil
+    local function get_remote()
+      local url = git({ "remote", "get-url", "origin" })
+      if not url then
+        return nil
+      end
+
+      local host, path
+      -- https://[user[:token]@]host[:port]/path
+      host, path = url:match("^https?://[^/]-@?([^@/]+)/(.+)$")
+      if not host then
+        -- ssh://[user@]host[:port]/path
+        host, path = url:match("^ssh://[^/]-@?([^@/:]+)[:%d]*/(.+)$")
+      end
+      if not host then
+        -- scp-like: [user@]host:path
+        host, path = url:match("^[^/]-@?([^@/:]+):(.+)$")
+      end
+      if not host then
+        return nil
+      end
+
+      path = path:gsub("/$", ""):gsub("%.git$", "")
+
+      -- Per-host overrides live in git config (global or per repo), never here:
+      --   git config --global browse.<host>.url  https://<host>:8443
+      --   git config --global browse.<host>.type gitlab
+      -- <host> is the remote's host name without port.
+      local bare_host = host:gsub(":%d+$", "")
+      local web = git({ "config", "--get", "browse." .. bare_host .. ".url" })
+      local base = (web and web:gsub("/+$", "") or ("https://" .. host)) .. "/" .. path
+
+      local kind = git({ "config", "--get", "browse." .. bare_host .. ".type" })
+      if kind ~= "github" and kind ~= "gitlab" then
+        kind = base:lower():find("gitlab", 1, true) and "gitlab" or "github"
+      end
+      return { base = base, kind = kind }
+    end
+
+    local function get_branch()
+      local branch = git({ "rev-parse", "--abbrev-ref", "HEAD" })
+      if branch == "HEAD" then
+        return nil
+      end
+      return branch
+    end
+
+    local function url_encode(str)
+      return (str:gsub("[^%w%-%._~/]", function(c)
+        return string.format("%%%02X", string.byte(c))
+      end))
+    end
+
+    vim.keymap.set("n", "<leader>go", function()
+      local remote = get_remote()
+      if not remote then
+        return print("No remote origin found")
+      end
+      vim.ui.open(remote.base)
     end, { desc = "Git open remote url" })
 
     vim.keymap.set("n", "<leader>gO", function()
-      local url = vim.api.nvim_exec2("Git remote get-url origin", { output = true })
-      local branch = vim.api.nvim_exec2("Git rev-parse --abbrev-ref HEAD", { output = true })
-      if branch.output == nil then
-        return print("No branch detected")
-      elseif url.output ~= nil and url.output:sub(1, 8) == "https://" then
-        local fixedUrl = url.output
-        if fixedUrl:sub(-4, -1) == ".git" then
-          fixedUrl = fixedUrl:sub(1, -5)
-        end
-        local path = vim.fn.expand('%')
-        vim.cmd("silent !start " .. fixedUrl .. "/blob/" .. branch.output .. "/" .. path)
-      else
-        print("No remote origin found")
+      local remote = get_remote()
+      if not remote then
+        return print("No remote origin found")
       end
-    end, { desc = "Git open pull request" })
+      local branch = get_branch()
+      if not branch then
+        return print("No branch detected")
+      end
+      -- Path relative to the repository root, not the cwd
+      local root = vim.fs.normalize(vim.fn.FugitiveWorkTree())
+      local file = vim.fs.normalize(vim.fn.expand("%:p"))
+      local path = file:sub(1, #root + 1):lower() == (root .. "/"):lower() and file:sub(#root + 2) or vim.fn.expand("%")
+      local blob = remote.kind == "gitlab" and "/-/blob/" or "/blob/"
+      vim.ui.open(remote.base .. blob .. url_encode(branch) .. "/" .. url_encode(path))
+    end, { desc = "Git open current file in remote" })
 
     vim.keymap.set("n", "<leader>gp", function()
-      local url = vim.api.nvim_exec2("Git remote get-url origin", { output = true })
-      local branch = vim.api.nvim_exec2("Git rev-parse --abbrev-ref HEAD", { output = true })
-      if branch.output == nil then
-        return print("No branch detected")
-      elseif url.output ~= nil and url.output:sub(1, 8) == "https://" then
-        local fixedUrl = url.output
-        if fixedUrl:sub(-4, -1) == ".git" then
-          fixedUrl = fixedUrl:sub(1, -5)
-        end
-        vim.cmd("silent !start " .. fixedUrl .. "/compare/" .. branch.output .. "?expand=1")
-      else
-        print("No remote origin found")
+      local remote = get_remote()
+      if not remote then
+        return print("No remote origin found")
       end
-    end, { desc = "Git open pull request" })
+      local branch = get_branch()
+      if not branch then
+        return print("No branch detected")
+      end
+      if remote.kind == "gitlab" then
+        vim.ui.open(remote.base .. "/-/merge_requests/new?merge_request%5Bsource_branch%5D=" .. url_encode(branch))
+      else
+        vim.ui.open(remote.base .. "/compare/" .. url_encode(branch) .. "?expand=1")
+      end
+    end, { desc = "Git open pull/merge request" })
 
     -- :Git to submodule
     vim.api.nvim_create_autocmd("FileType", {
