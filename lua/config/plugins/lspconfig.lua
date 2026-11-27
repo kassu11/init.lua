@@ -30,6 +30,10 @@ return {
       vim.lsp.config("ts_ls", { cmd = { "typescript-language-server.cmd", "--stdio" }, })
       vim.lsp.config("vtsls", { cmd = { "vtsls.cmd", "--stdio" }, })
       vim.lsp.config("vue_ls", { cmd = { "vue-language-server.cmd", "--stdio" }, })
+      vim.lsp.config("emmet_ls", { cmd = { "emmet-ls.cmd", "--stdio" }, })
+      vim.lsp.config("eslint", { cmd = { "vscode-eslint-language-server.cmd", "--stdio" }, })
+      vim.lsp.config("cssls", { cmd = { "vscode-css-language-server.cmd", "--stdio" }, })
+      vim.lsp.config("css_variables", { cmd = { "css-variables-language-server.cmd", "--stdio" }, })
     end
 
     -- Vue hybrid-mode support: vtsls needs to load the @vue/typescript-plugin
