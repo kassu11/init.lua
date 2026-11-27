@@ -266,6 +266,42 @@ return {
       end,
     })
 
+    -- <leader>gD on a commit inside :G (or a :G log / commit buffer) opens
+    -- difftool from that commit to HEAD. Elsewhere it falls back to the global bind.
+    local function commit_under_cursor()
+      local line = vim.api.nvim_get_current_line()
+      local sha = line:match("^commit (%x+)") -- :G log / commit object header
+        or line:match("^(%x%x%x%x%x%x%x+)%s") -- :G Unpushed/Unpulled sections, --oneline logs
+      if not sha then
+        local word = vim.fn.expand("<cword>")
+        sha = word:match("^%x%x%x%x%x%x%x+$")
+      end
+      if sha and git({ "rev-parse", "--verify", "--quiet", sha .. "^{commit}" }) then
+        return sha
+      end
+    end
+
+    vim.api.nvim_create_autocmd("FileType", {
+      pattern = { "fugitive", "git" },
+      callback = function(args)
+        vim.keymap.set("n", "<leader>gD", function()
+          local sha = commit_under_cursor()
+          if sha then
+            -- Diff from the commit's parent so the commit's own changes are included
+            -- (root commit has no parent: use git's empty tree instead).
+            local base = git({ "rev-parse", "--verify", "--quiet", sha .. "^" })
+              or "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+            if not git({ "diff", "--name-only", base, "HEAD" }) then
+              return vim.notify("No changes between " .. sha .. "^ and HEAD", vim.log.levels.INFO)
+            end
+            vim.cmd("G difftool -y " .. base .. " HEAD")
+          else
+            vim.cmd("G difftool -y")
+          end
+        end, { buffer = args.buf, desc = ":Git difftool -y <commit under cursor>^ HEAD" })
+      end,
+    })
+
     vim.keymap.set("n", "<leader>grr", function()
       local branches = vim.api.nvim_exec2("!git -C \"%:h\" branch -r | grep -v 'HEAD' | grep -v 'main'",
       { output = true })
