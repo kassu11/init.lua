@@ -24,6 +24,7 @@ vim.opt.sidescrolloff = 10;
 require("config.lsp-watch-fix").setup()
 require("config.lazy")
 require("config.external-file-changes")
+require("config.review").setup()
 
 -- Terminal keybinds
 vim.keymap.set("t", "<Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
