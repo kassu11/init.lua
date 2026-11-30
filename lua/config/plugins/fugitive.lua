@@ -3,7 +3,7 @@ return {
   config = function()
     vim.keymap.set({"n", "v"}, "gb", ":Git blame -w --date=format:\"%Y-%m-%d %H:%M\" <CR>", { desc = ":Git diff" })
     vim.keymap.set("n", "<leader>gd", ":Gdiffsplit!<CR>", { desc = ":Git diff" })
-    vim.keymap.set("n", "<leader>gD", ":G difftool -y<CR>", { desc = ":Git difftool -y" })
+    vim.keymap.set("n", "<leader>gD", ":G difftool -y --ignore-submodules<CR>", { desc = ":Git difftool -y (without submodules)" })
     vim.keymap.set("n", "<leader>gl", ":0Gclog<CR>", { desc = "Open current file git history to quickfix list" })
     vim.keymap.set("n", "<leader>gL", ":Gclog<CR>", { desc = "Open git log history to quickfix list" })
     vim.keymap.set("n", "<leader>ge", ":Gedit<CR>", { desc = ":Gedit" })
