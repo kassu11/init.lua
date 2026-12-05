@@ -121,7 +121,23 @@ vim.keymap.set("n", "<leader>E", function()
   vim.cmd("silent !start explorer /select,\"" .. path .. "\"")
 end, { desc = "Open current buff directory" })
 
-vim.keymap.set("n", "<leader><leader>n", ":set rnu!<CR>")
+-- Cycle line numbers: relative -> absolute -> none (none also hides the sign column / git gutter)
+vim.keymap.set("n", "<leader><leader>n", function()
+  local wo = vim.wo
+  if wo.number and wo.relativenumber then
+    wo.relativenumber = false
+    print("Line numbers: absolute")
+  elseif wo.number then
+    wo.number = false
+    wo.signcolumn = "no"
+    print("Line numbers: off")
+  else
+    wo.number = true
+    wo.relativenumber = true
+    wo.signcolumn = "yes:1"
+    print("Line numbers: relative")
+  end
+end, { desc = "Cycle line numbers (relative/absolute/off)" })
 vim.keymap.set("n", "<leader><leader>q", ":set wrap!<CR>")
 
 vim.keymap.set("n", "<left>", "<cmd>echo \"Use h to move!!\"<CR>")
